@@ -1,5 +1,5 @@
-CYD MEDIA CONVERTER 0.1
-Windows 10/11 • CYD Media OS 0.1.4 and later compatible releases
+SUNSET DASHBOARD - CYD MEDIA CONVERTER 0.2
+Windows 10/11 • CYD Media OS 0.1.4 and later compatible releases; instant scrubbing requires 0.1.6 or newer.
 
 GET STARTED
 1. Extract this ZIP, then double-click CYD-Media-Converter.exe.
@@ -12,8 +12,8 @@ GET STARTED
 4. Choose a destination folder, or SD card... and select the card root.
    The latter creates the videos folder on the selected card.
 5. Keep the Balanced preset for the first hardware test. Click Convert.
-6. When conversion is complete, both .mjpeg and .fps files are in the
-   selected folder. If saving to PC, copy both to /videos on your card.
+6. When conversion is complete, all three .mjpeg, .fps and .idx files are in the
+   selected folder. If saving to PC, copy all three to /videos on your card.
 7. Safely eject the FAT32 card, insert it into the powered-off CYD,
    reconnect power, launch Videos, and select the .mjpeg file.
 
@@ -29,6 +29,8 @@ to run smoothly on an ESP32. Converted files can be larger than MP4.
 FAT32 has a per-file maximum of just under 4 GiB. Split longer videos if
 needed. Existing files are never overwritten by conversion. The converter
 validates every JPEG frame against the firmware's 64 KiB frame buffer.
+The .idx sidecar records exact frame offsets for the Sunset player timeline.
+Keep it with the matching video and .fps files; older firmware ignores it.
 
 FFmpeg installation is optional until you attempt conversion, and requires
 internet access if it is not installed. The app itself runs offline.

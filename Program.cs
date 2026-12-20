@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Windows.Forms;
 using System.IO;
@@ -82,7 +82,7 @@ namespace CydConverter {
             MakeLabel(output, "Output name", 16, 82, 170, 20, 9, Muted, false);
             filename = MakeText(output, 16, 104, 555, false);
             filename.Text = "video";
-            MakeLabel(output, ".mjpeg  +  .fps", 585, 106, 200, 24, 10, Accent, true);
+            MakeLabel(output, ".mjpeg + .fps + .idx", 585, 106, 200, 24, 10, Accent, true);
 
             var options = Card(26, 423, 808, 97);
             MakeLabel(options, "Playback preset", 16, 10, 220, 25, 12, Ink, true);
@@ -117,7 +117,7 @@ namespace CydConverter {
             status = MakeLabel(this, "Ready to convert", 28, 573, 615, 24, 11, Ink, true);
             percent = MakeLabel(this, "", 720, 573, 112, 24, 10, Accent, true); percent.TextAlign = ContentAlignment.MiddleRight;
             progress = new ProgressBar { Location = new Point(28, 601), Size = new Size(804, 9), Style = ProgressBarStyle.Continuous }; Controls.Add(progress);
-            detail = MakeLabel(this, "Silent MJPEG output. Both files are needed for playback.", 28, 621, 485, 30, 9, Muted, false);
+            detail = MakeLabel(this, "Silent MJPEG output with a seek index for scrubbing.", 28, 621, 485, 30, 9, Muted, false);
             open = MakeButton(this, "Open output", 516, 620, 108, 36, false); open.Enabled = false;
             cancel = MakeButton(this, "Cancel", 633, 620, 86, 36, false); cancel.Enabled = false;
             convert = MakeButton(this, "Convert", 728, 620, 106, 36, true);
@@ -215,10 +215,11 @@ namespace CydConverter {
                 var result = await Task.Run(() => Converter.Run(executable,inputPath,target,fps,quality,token,UpdateProgress));
                 lastFolder = Path.GetDirectoryName(result.Video);
                 status.Text = "Conversion complete"; progress.Style = ProgressBarStyle.Continuous; progress.Value=100; percent.Text="100%";
-                detail.Text = string.Format("{0:N0} frames  •  {1:N1} MB  •  Both files saved",result.Frames,result.Bytes/1000000.0);
+                detail.Text = string.Format("{0:N0} frames  •  {1:N1} MB  •  3 files saved",result.Frames,result.Bytes/1000000.0);
             } catch (OperationCanceledException) { status.Text="Conversion cancelled"; detail.Text="No incomplete video was kept."; progress.Style=ProgressBarStyle.Continuous; progress.Value=0; percent.Text=""; }
             catch (Exception ex) { status.Text="Conversion failed"; detail.Text="Check the error and try again."; progress.Style=ProgressBarStyle.Continuous; progress.Value=0; percent.Text=""; MessageBox.Show(this,ex.Message,"Conversion failed",MessageBoxButtons.OK,MessageBoxIcon.Error); }
             finally { cts.Dispose(); cts=null; SetBusy(false); }
         }
     }
 }
+

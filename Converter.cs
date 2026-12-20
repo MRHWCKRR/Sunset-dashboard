@@ -9,7 +9,7 @@ using System.Globalization;
 
 namespace CydConverter {
     public sealed class ConversionResult {
-        public string Video, Sidecar;
+        public string Video, Sidecar, Index;
         public long Frames, Bytes;
     }
     public static class Converter {
@@ -38,7 +38,7 @@ namespace CydConverter {
             string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CYD Converter");
             Directory.CreateDirectory(dir); File.WriteAllText(Path.Combine(dir, "ffmpeg.txt"), exe);
         }
-        public static long Validate(string path, CancellationToken token, Action<int,string> update) {
+        public static long Validate(string path, CancellationToken token, Action<int,string> update, BinaryWriter index = null) {
             long count = 0;
             using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536)) {
                 while (file.Position < file.Length) {
@@ -63,6 +63,7 @@ namespace CydConverter {
                             throw new InvalidDataException("Invalid or oversized JPEG segment.");
                         file.Seek(length - 2, SeekOrigin.Current); entropy = v == 218;
                     }
+                    if (index != null) index.Write(checked((uint)start));
                     count++;
                     if (count % 120 == 0 && update != null) update(90 + (int)(9 * file.Position / file.Length), "Checking " + count.ToString("N0") + " frames");
                 }
@@ -78,12 +79,14 @@ namespace CydConverter {
             destination = Path.GetFullPath(destination);
             if (!destination.EndsWith(".mjpeg", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Output must end in .mjpeg.");
             string sidecar = Path.ChangeExtension(destination, ".fps");
-            if (File.Exists(destination) || File.Exists(sidecar)) throw new IOException("That output name already exists. Choose a different name.");
+            string indexPath = Path.ChangeExtension(destination, ".idx");
+            if (File.Exists(destination) || File.Exists(sidecar) || File.Exists(indexPath)) throw new IOException("That output name already exists. Choose a different name.");
             string folder = Path.GetDirectoryName(destination);
             Directory.CreateDirectory(folder);
             string stage = Path.Combine(folder, ".cyd-" + Guid.NewGuid().ToString("N") + ".partial");
             string stageFps = stage + ".fps";
-            bool ownsVideo = false, ownsFps = false, committed = false;
+            string stageIndex = stage + ".idx";
+            bool ownsVideo = false, ownsFps = false, ownsIndex = false, committed = false;
             try {
                 token.ThrowIfCancellationRequested();
                 if (update != null) update(-1, "Reading video...");
@@ -126,17 +129,24 @@ namespace CydConverter {
                 long bytes = new FileInfo(stage).Length;
                 if (bytes > Fat32Limit) throw new IOException("The converted video is larger than FAT32's 4 GB file limit. Use smaller files or split the source.");
                 if (update != null) update(90, "Checking compatibility...");
-                long frames = Validate(stage, token, update);
+                long frames;
+                using (var index = new BinaryWriter(new FileStream(stageIndex, FileMode.CreateNew))) {
+                    index.Write(Encoding.ASCII.GetBytes("CYI1"));
+                    index.Write(checked((uint)bytes)); index.Write((uint)fps); index.Write(0u);
+                    frames = Validate(stage, token, update, index);
+                    index.BaseStream.Seek(12, SeekOrigin.Begin); index.Write(checked((uint)frames));
+                }
                 token.ThrowIfCancellationRequested();
                 File.WriteAllText(stageFps, fps.ToString(CultureInfo.InvariantCulture) + "\n", Encoding.ASCII);
                 File.Move(stage, destination); ownsVideo = true;
                 File.Move(stageFps, sidecar); ownsFps = true;
+                File.Move(stageIndex, indexPath); ownsIndex = true;
                 committed = true;
                 if (update != null) update(100, "Ready for your CYD");
-                return new ConversionResult { Video = destination, Sidecar = sidecar, Frames = frames, Bytes = bytes };
+                return new ConversionResult { Video = destination, Sidecar = sidecar, Index = indexPath, Frames = frames, Bytes = bytes };
             } finally {
-                TryDelete(stage); TryDelete(stageFps);
-                if (!committed) { if (ownsVideo) TryDelete(destination); if (ownsFps) TryDelete(sidecar); }
+                TryDelete(stage); TryDelete(stageFps); TryDelete(stageIndex);
+                if (!committed) { if (ownsVideo) TryDelete(destination); if (ownsFps) TryDelete(sidecar); if (ownsIndex) TryDelete(indexPath); }
             }
         }
         static void TryDelete(string path) { try { if (File.Exists(path)) File.Delete(path); } catch {} }

@@ -2,21 +2,21 @@
 
 Control and tools for [Sunset OS](https://github.com/MRHWCKRR/Sunset).
 
-## CYD Media Converter 0.1
+## CYD Media Converter 0.2
 
-A portable native Windows 10/11 application that turns MP4, MOV, MKV and other formats into silent MJPEG videos compatible with Sunset's CYD Media OS firmware v0.1.4.
+A portable native Windows 10/11 application that turns MP4, MOV, MKV and other formats into silent MJPEG videos compatible with Sunset's CYD Media OS firmware v0.1.4 and newer. Sunset v0.1.6 enables frame-accurate scrubbing.
 
 - Video selection and drag-and-drop.
 - Save directly to a microSD card's videos folder.
 - Balanced, smaller files, higher quality and experimental 24 fps presets.
 - Conversion progress, cancellation and 64 KiB JPEG frame validation.
-- Generates both .mjpeg and .fps files without overwriting existing files.
+- Generates .mjpeg, .fps and .idx files without overwriting existing files.
 
 ## Getting started
 
 Download [CYD-Media-Converter.exe](dist/CYD-Media-Converter.exe) and launch it. This is an unsigned portable build. FFmpeg is a separate dependency; use **Get FFmpeg / Refresh** or **Locate FFmpeg** in the application if needed.
 
-Select a video and output folder (or SD card), keep the Balanced preset, and click Convert. Copy both output files to /videos on the FAT32 card. Open Videos in Sunset OS and select the .mjpeg file.
+Select a video and output folder (or SD card), keep the Balanced preset, and click Convert. Copy all three output files to /videos on the FAT32 card. Open Videos in Sunset OS and select the .mjpeg file.
 
 See [README.txt](README.txt) for full setup, limitations and instructions.
 
@@ -28,4 +28,4 @@ Converter.cs implements conversion and frame validation. Program.cs implements t
 
 ## Status
 
-The Windows executable compiled and all four presets converted synthetic videos successfully, including paths with spaces and Unicode. Generated files passed the firmware project's MJPEG validator. Physical playback on the CYD and the one-time FFmpeg installation flow still need device/user verification. Audio is not supported yet.
+The Windows executable compiled and all four presets converted synthetic videos successfully, including paths with spaces and Unicode. Generated files and their exact per-frame seek offsets passed the firmware project's MJPEG validator; existing index files are protected against overwrite. Physical playback on the CYD and the one-time FFmpeg installation flow still need device/user verification. Audio is not supported yet.
