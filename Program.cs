@@ -45,12 +45,13 @@ namespace CydConverter {
         string ffmpeg, lastFolder;
         CancellationTokenSource cts;
         bool busy;
-        readonly int[] rates = {15, 15, 15, 24}, qualities = {9, 13, 6, 9};
+        readonly int[] rates = {15, 15, 15, 24, 24}, qualities = {9, 13, 6, 9, 13};
         readonly string[] presetDescriptions = {
             "15 fps - Balanced quality and size",
             "15 fps - Smaller files for longer videos",
             "15 fps - Larger files and finer detail",
-            "24 fps - Smooth motion; uncheck maximum size for faster playback"
+            "24 fps - Balanced quality; uncheck maximum size for Boost upscaling",
+            "24 fps - More compression for faster reading and decoding; slightly lower detail"
         };
         public MainWindow() {
             Text = "CYD Media Converter";
@@ -89,11 +90,11 @@ namespace CydConverter {
             MakeLabel(options, "Playback preset", 16, 10, 220, 25, 12, Ink, true);
             maximumSize = new CheckBox { Text = "Maximum screen size", Checked = true, Location = new Point(550,12), Size = new Size(240,24), ForeColor = Ink, BackColor = Surface };
             options.Controls.Add(maximumSize);
-            presetButtons = new Button[4];
-            string[] names = {"Balanced", "Smaller files", "Higher quality", "24 fps"};
-            for (int i = 0; i < 4; i++) {
+            presetButtons = new Button[5];
+            string[] names = {"Balanced", "Smaller files", "Higher quality", "24 fps", "Fast 24 fps"};
+            for (int i = 0; i < presetButtons.Length; i++) {
                 int selected = i;
-                presetButtons[i] = MakeButton(options,names[i],16 + 196*i,39,188,29,false);
+                presetButtons[i] = MakeButton(options,names[i],16 + 157*i,39,149,29,false);
                 presetButtons[i].Click += (s,e) => SelectPreset(selected);
             }
             presetHelp = MakeLabel(options, "", 16,70,776,22,9,Muted,false);

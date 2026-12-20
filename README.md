@@ -2,14 +2,14 @@
 
 Control and tools for [Sunset OS](https://github.com/MRHWCKRR/Sunset).
 
-## CYD Media Converter 0.3
+## CYD Media Converter 0.4
 
 A portable native Windows 10/11 application that turns MP4, MOV, MKV and other formats into silent MJPEG videos compatible with Sunset's CYD Media OS firmware v0.1.16 and newer, including automatic portrait playback and variable aspect ratios.
 
 - Video selection and drag-and-drop.
 - Save directly to a microSD card's videos folder.
-- Balanced, smaller files, higher quality and 24 fps presets.
-- Aspect-preserving conversion without black padding; 480x320 or 320x480 maximum, with a smaller smooth profile.
+- Balanced, smaller files, higher quality 24 fps and Fast 24 fps presets (quality 13 for smaller JPEG frames).
+- Aspect-preserving conversion without black padding; 480x320 or 320x480 maximum, with a smaller smooth profile. Sunset OS 0.1.17 Boost can upscale that profile using DMA.
 - Conversion progress, cancellation and 64 KiB JPEG frame validation.
 - Generates .mjpeg, .fps and .idx files without overwriting existing files.
 

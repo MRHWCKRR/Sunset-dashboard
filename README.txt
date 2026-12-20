@@ -1,4 +1,4 @@
-SUNSET DASHBOARD - CYD MEDIA CONVERTER 0.3
+SUNSET DASHBOARD - CYD MEDIA CONVERTER 0.4
 Windows 10/11 • Sunset OS 0.1.16 or newer for variable-size and portrait media.
 
 GET STARTED
@@ -21,9 +21,10 @@ PRESETS
 Balanced:          15 fps, quality 9
 Smaller files:     15 fps, quality 13
 Higher quality:    15 fps, quality 6
-Smooth:            24 fps, quality 9
+24 fps:            24 fps, quality 9
+Fast 24 fps:       24 fps, quality 13 (smaller JPEGs, reduced detail)
 
-All preserve aspect ratio without adding black padding. Maximum screen size uses up to 480x320 (landscape) or 320x480 (portrait). Uncheck it for the smaller performance profile, up to 320x240 or 240x320. Reconvert older videos to remove their baked-in converter padding. Full-size video may play below 24 FPS. Video is silent, because
+All preserve aspect ratio without adding black padding. Maximum screen size uses up to 480x320 (landscape) or 320x480 (portrait). Uncheck it for the smaller performance profile, up to 320x240 or 240x320. Reconvert older videos to remove their baked-in converter padding. Full-size video may play below 24 FPS. Sunset OS 0.1.17 Boost mode can upscale smaller source frames to fill the screen with a faster DMA strip path; try Fast 24 fps with maximum size unchecked if full-size clips are too slow. Video is silent, because
 the current firmware does not support audio yet. 24 fps is not guaranteed
 to run smoothly on an ESP32. Converted files can be larger than MP4.
 FAT32 has a per-file maximum of just under 4 GiB. Split longer videos if
