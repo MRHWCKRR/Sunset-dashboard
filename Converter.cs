@@ -1,0 +1,144 @@
+using System;
+using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Diagnostics;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Globalization;
+
+namespace CydConverter {
+    public sealed class ConversionResult {
+        public string Video, Sidecar;
+        public long Frames, Bytes;
+    }
+    public static class Converter {
+        public const int FrameLimit = 65536;
+        public const long Fat32Limit = 4294967295L;
+        // Windows command-line quoting, including trailing backslashes and embedded quotes.
+        public static string Quote(string s) {
+            return "\"" + Regex.Replace(s, "(\\\\*)\"|(\\\\+)$", m =>
+                m.Groups[1].Success ? m.Groups[1].Value + m.Groups[1].Value + "\\\"" :
+                m.Groups[2].Value + m.Groups[2].Value) + "\"";
+        }
+        public static string FindFfmpeg() {
+            string saved = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CYD Converter", "ffmpeg.txt");
+            if (File.Exists(saved)) { try { string p = File.ReadAllText(saved).Trim(); if (File.Exists(p)) return p; } catch {} }
+            string local = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ffmpeg.exe");
+            if (File.Exists(local)) return local;
+            foreach (string p in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';')) {
+                try { string candidate = Path.Combine(p.Trim('"'), "ffmpeg.exe"); if (File.Exists(candidate)) return Path.GetFullPath(candidate); } catch {}
+            }
+            string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WinGet", "Packages");
+            try { if (Directory.Exists(root)) foreach (string d in Directory.GetDirectories(root, "Gyan.FFmpeg*"))
+                foreach (string exe in Directory.GetFiles(d, "ffmpeg.exe", SearchOption.AllDirectories)) return exe; } catch {}
+            return null;
+        }
+        public static void RememberFfmpeg(string exe) {
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CYD Converter");
+            Directory.CreateDirectory(dir); File.WriteAllText(Path.Combine(dir, "ffmpeg.txt"), exe);
+        }
+        public static long Validate(string path, CancellationToken token, Action<int,string> update) {
+            long count = 0;
+            using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536)) {
+                while (file.Position < file.Length) {
+                    token.ThrowIfCancellationRequested();
+                    long start = file.Position;
+                    Func<int> take = () => {
+                        if (file.Position - start >= FrameLimit) throw new InvalidDataException("A JPEG frame exceeds 64 KiB. Use the Smaller files preset.");
+                        int v = file.ReadByte(); if (v < 0) throw new InvalidDataException("Truncated JPEG frame."); return v;
+                    };
+                    if (take() != 255 || take() != 216) throw new InvalidDataException("Invalid MJPEG frame header.");
+                    bool entropy = false;
+                    while (true) {
+                        int v = take();
+                        if (entropy && v != 255) continue;
+                        if (v != 255) throw new InvalidDataException("Invalid JPEG marker.");
+                        do { v = take(); } while (v == 255);
+                        if (entropy && (v == 0 || (v >= 208 && v <= 215))) continue;
+                        if (entropy && v == 217) break;
+                        if (v == 0 || v == 216 || v == 217 || (v >= 208 && v <= 215)) throw new InvalidDataException("Invalid JPEG marker.");
+                        int length = (take() << 8) | take();
+                        if (length < 2 || file.Position + length - 2 > file.Length || file.Position + length - 2 - start > FrameLimit)
+                            throw new InvalidDataException("Invalid or oversized JPEG segment.");
+                        file.Seek(length - 2, SeekOrigin.Current); entropy = v == 218;
+                    }
+                    count++;
+                    if (count % 120 == 0 && update != null) update(90 + (int)(9 * file.Position / file.Length), "Checking " + count.ToString("N0") + " frames");
+                }
+            }
+            if (count == 0) throw new InvalidDataException("No video frames produced.");
+            return count;
+        }
+        public static ConversionResult Run(string ffmpeg, string source, string destination, int fps, int quality, CancellationToken token, Action<int,string> update) {
+            if (!File.Exists(ffmpeg)) throw new FileNotFoundException("FFmpeg not found. Choose an existing ffmpeg.exe or install it.");
+            if (!File.Exists(source)) throw new FileNotFoundException("Choose an existing video file.");
+            if (fps != 15 && fps != 24) throw new ArgumentException("Unsupported FPS.");
+            if (quality < 5 || quality > 15) throw new ArgumentException("Unsupported quality.");
+            destination = Path.GetFullPath(destination);
+            if (!destination.EndsWith(".mjpeg", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Output must end in .mjpeg.");
+            string sidecar = Path.ChangeExtension(destination, ".fps");
+            if (File.Exists(destination) || File.Exists(sidecar)) throw new IOException("That output name already exists. Choose a different name.");
+            string folder = Path.GetDirectoryName(destination);
+            Directory.CreateDirectory(folder);
+            string stage = Path.Combine(folder, ".cyd-" + Guid.NewGuid().ToString("N") + ".partial");
+            string stageFps = stage + ".fps";
+            bool ownsVideo = false, ownsFps = false, committed = false;
+            try {
+                token.ThrowIfCancellationRequested();
+                if (update != null) update(-1, "Reading video...");
+                var args = "-hide_banner -nostdin -loglevel info -nostats -progress pipe:1 -i " + Quote(source) +
+                    " -map 0:v:0 -an -sn -dn -vf " + Quote("fps=" + fps + ",scale=320:240:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=320:240:(ow-iw)/2:(oh-ih)/2:black") +
+                    " -c:v mjpeg -threads 1 -pix_fmt yuvj420p -q:v " + quality + " -f mjpeg " + Quote(stage);
+                var errorTail = new StringBuilder();
+                double duration = 0;
+                object sync = new object();
+                using (var proc = new Process()) {
+                    proc.StartInfo = new ProcessStartInfo(ffmpeg, args) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
+                    proc.ErrorDataReceived += (sender, e) => {
+                        if (e.Data == null) return;
+                        lock(sync) {
+                            var match = Regex.Match(e.Data, @"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)");
+                            if (match.Success && duration == 0) duration = 3600 * int.Parse(match.Groups[1].Value) + 60 * int.Parse(match.Groups[2].Value) + double.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture);
+                            errorTail.AppendLine(e.Data);
+                            if (errorTail.Length > 7000) errorTail.Remove(0, errorTail.Length - 7000);
+                        }
+                    };
+                    proc.Start();
+                    proc.BeginErrorReadLine();
+                    using (token.Register(() => { try { if (!proc.HasExited) proc.Kill(); } catch {} })) {
+                        string line;
+                        while ((line = proc.StandardOutput.ReadLine()) != null) {
+                            if (line.StartsWith("out_time_us=")) {
+                                long us; double total;
+                                lock(sync) total = duration;
+                                if (long.TryParse(line.Substring(12), out us) && us >= 0) {
+                                    int percent = total > 0 ? (int)Math.Min(89, us / 1000000.0 * 90 / total) : -1;
+                                    if (update != null) update(percent, "Converting  " + TimeSpan.FromSeconds(us / 1000000.0).ToString(@"hh\:mm\:ss"));
+                                }
+                            }
+                        }
+                        proc.WaitForExit(); token.ThrowIfCancellationRequested();
+                        if (proc.ExitCode != 0) { string detail; lock(sync) detail = errorTail.ToString(); throw new IOException("FFmpeg could not convert this video.\n\n" + detail); }
+                    }
+                }
+                if (!File.Exists(stage)) throw new IOException("Conversion did not create a file.");
+                long bytes = new FileInfo(stage).Length;
+                if (bytes > Fat32Limit) throw new IOException("The converted video is larger than FAT32's 4 GB file limit. Use smaller files or split the source.");
+                if (update != null) update(90, "Checking compatibility...");
+                long frames = Validate(stage, token, update);
+                token.ThrowIfCancellationRequested();
+                File.WriteAllText(stageFps, fps.ToString(CultureInfo.InvariantCulture) + "\n", Encoding.ASCII);
+                File.Move(stage, destination); ownsVideo = true;
+                File.Move(stageFps, sidecar); ownsFps = true;
+                committed = true;
+                if (update != null) update(100, "Ready for your CYD");
+                return new ConversionResult { Video = destination, Sidecar = sidecar, Frames = frames, Bytes = bytes };
+            } finally {
+                TryDelete(stage); TryDelete(stageFps);
+                if (!committed) { if (ownsVideo) TryDelete(destination); if (ownsFps) TryDelete(sidecar); }
+            }
+        }
+        static void TryDelete(string path) { try { if (File.Exists(path)) File.Delete(path); } catch {} }
+    }
+}

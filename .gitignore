@@ -1,0 +1,9 @@
+/CYD-Media-Converter.exe
+/bin/
+/obj/
+.vs/
+*.user
+*.pdb
+*.partial
+ffmpeg.exe
+ffprobe.exe
