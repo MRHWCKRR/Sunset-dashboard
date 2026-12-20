@@ -1,5 +1,5 @@
-SUNSET DASHBOARD - CYD MEDIA CONVERTER 0.2
-Windows 10/11 • CYD Media OS 0.1.4 and later compatible releases; instant scrubbing requires 0.1.6 or newer.
+SUNSET DASHBOARD - CYD MEDIA CONVERTER 0.3
+Windows 10/11 • Sunset OS 0.1.16 or newer for variable-size and portrait media.
 
 GET STARTED
 1. Extract this ZIP, then double-click CYD-Media-Converter.exe.
@@ -11,19 +11,19 @@ GET STARTED
 3. Browse for a video or drag one into the application.
 4. Choose a destination folder, or SD card... and select the card root.
    The latter creates the videos folder on the selected card.
-5. Keep the Balanced preset for the first hardware test. Click Convert.
+5. Choose 24 fps or a 15 fps preset. Maximum screen size is checked by default; uncheck it for potentially smoother video. Click Convert.
 6. When conversion is complete, all three .mjpeg, .fps and .idx files are in the
    selected folder. If saving to PC, copy all three to /videos on your card.
 7. Safely eject the FAT32 card, insert it into the powered-off CYD,
    reconnect power, launch Videos, and select the .mjpeg file.
 
 PRESETS
-Balanced:          320x240, 15 fps, quality 9
-Smaller files:     320x240, 15 fps, quality 13
-Higher quality:    320x240, 15 fps, quality 6
-Smooth:            320x240, 24 fps, quality 9 (experimental)
+Balanced:          15 fps, quality 9
+Smaller files:     15 fps, quality 13
+Higher quality:    15 fps, quality 6
+Smooth:            24 fps, quality 9
 
-All preserve aspect ratio with black padding. Video is silent, because
+All preserve aspect ratio without adding black padding. Maximum screen size uses up to 480x320 (landscape) or 320x480 (portrait). Uncheck it for the smaller performance profile, up to 320x240 or 240x320. Reconvert older videos to remove their baked-in converter padding. Full-size video may play below 24 FPS. Video is silent, because
 the current firmware does not support audio yet. 24 fps is not guaranteed
 to run smoothly on an ESP32. Converted files can be larger than MP4.
 FAT32 has a per-file maximum of just under 4 GiB. Split longer videos if

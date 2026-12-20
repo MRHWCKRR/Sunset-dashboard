@@ -71,7 +71,7 @@ namespace CydConverter {
             if (count == 0) throw new InvalidDataException("No video frames produced.");
             return count;
         }
-        public static ConversionResult Run(string ffmpeg, string source, string destination, int fps, int quality, CancellationToken token, Action<int,string> update) {
+        public static ConversionResult Run(string ffmpeg, string source, string destination, int fps, int quality, CancellationToken token, Action<int,string> update, bool fullSize = true) {
             if (!File.Exists(ffmpeg)) throw new FileNotFoundException("FFmpeg not found. Choose an existing ffmpeg.exe or install it.");
             if (!File.Exists(source)) throw new FileNotFoundException("Choose an existing video file.");
             if (fps != 15 && fps != 24) throw new ArgumentException("Unsupported FPS.");
@@ -90,8 +90,12 @@ namespace CydConverter {
             try {
                 token.ThrowIfCancellationRequested();
                 if (update != null) update(-1, "Reading video...");
+                int large = fullSize ? 480 : 320, small = fullSize ? 320 : 240;
+                string w = "if(gte(dar,1)," + large + "," + small + ")";
+                string h = "if(gte(dar,1)," + small + "," + large + ")";
+                string filter = "fps=" + fps + ",scale=w='max(2,trunc(min(" + w + "," + h + "*dar)/2+0.000001)*2)':h='max(2,trunc(min(" + h + "," + w + "/dar)/2+0.000001)*2)',setsar=1";
                 var args = "-hide_banner -nostdin -loglevel info -nostats -progress pipe:1 -i " + Quote(source) +
-                    " -map 0:v:0 -an -sn -dn -vf " + Quote("fps=" + fps + ",scale=320:240:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=320:240:(ow-iw)/2:(oh-ih)/2:black") +
+                    " -map 0:v:0 -an -sn -dn -vf " + Quote(filter) +
                     " -c:v mjpeg -threads 1 -pix_fmt yuvj420p -q:v " + quality + " -f mjpeg " + Quote(stage);
                 var errorTail = new StringBuilder();
                 double duration = 0;

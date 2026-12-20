@@ -11,8 +11,8 @@ namespace CydConverter {
     static class Program {
         [STAThread]
         static int Main(string[] args) {
-            if (args.Length == 6 && args[0] == "--convert") {
-                try { var result = Converter.Run(args[1], args[2], args[3], int.Parse(args[4]), int.Parse(args[5]), CancellationToken.None, null); return result.Frames > 0 ? 0 : 1; }
+            if ((args.Length == 6 || args.Length == 7) && args[0] == "--convert") {
+                try { var result = Converter.Run(args[1], args[2], args[3], int.Parse(args[4]), int.Parse(args[5]), CancellationToken.None, null, args.Length == 6 || args[6] != "smooth"); return result.Frames > 0 ? 0 : 1; }
                 catch (Exception ex) { File.WriteAllText(args[3] + ".error.txt", ex.ToString()); return 1; }
             }
             Application.EnableVisualStyles();
@@ -39,6 +39,7 @@ namespace CydConverter {
         Button browse, chooseFolder, chooseCard, chooseEngine, installEngine, convert, cancel, open;
         Button[] presetButtons;
         int presetIndex;
+        CheckBox maximumSize;
         ProgressBar progress;
         Panel dropArea;
         string ffmpeg, lastFolder;
@@ -46,10 +47,10 @@ namespace CydConverter {
         bool busy;
         readonly int[] rates = {15, 15, 15, 24}, qualities = {9, 13, 6, 9};
         readonly string[] presetDescriptions = {
-            "320 × 240  •  15 fps  •  Balanced quality and size",
-            "320 × 240  •  15 fps  •  Smaller files for longer videos",
-            "320 × 240  •  15 fps  •  Larger files and finer detail",
-            "320 × 240  •  24 fps  •  Experimental; may stutter on ESP32"
+            "15 fps - Balanced quality and size",
+            "15 fps - Smaller files for longer videos",
+            "15 fps - Larger files and finer detail",
+            "24 fps - Smooth motion; uncheck maximum size for faster playback"
         };
         public MainWindow() {
             Text = "CYD Media Converter";
@@ -86,15 +87,17 @@ namespace CydConverter {
 
             var options = Card(26, 423, 808, 97);
             MakeLabel(options, "Playback preset", 16, 10, 220, 25, 12, Ink, true);
+            maximumSize = new CheckBox { Text = "Maximum screen size", Checked = true, Location = new Point(550,12), Size = new Size(240,24), ForeColor = Ink, BackColor = Surface };
+            options.Controls.Add(maximumSize);
             presetButtons = new Button[4];
-            string[] names = {"Balanced", "Smaller files", "Higher quality", "24 fps (experimental)"};
+            string[] names = {"Balanced", "Smaller files", "Higher quality", "24 fps"};
             for (int i = 0; i < 4; i++) {
                 int selected = i;
                 presetButtons[i] = MakeButton(options,names[i],16 + 196*i,39,188,29,false);
                 presetButtons[i].Click += (s,e) => SelectPreset(selected);
             }
             presetHelp = MakeLabel(options, "", 16,70,776,22,9,Muted,false);
-            SelectPreset(0);
+            SelectPreset(3);
 
             engine = MakeLabel(this, "", 28, 530, 390, 26, 9, Muted, false);
             chooseEngine = MakeButton(this, "Locate FFmpeg", 472, 528, 142,32,false);
@@ -182,6 +185,7 @@ namespace CydConverter {
             busy = value;
             foreach(Control c in new Control[] {browse, destination, filename, chooseFolder, chooseCard, chooseEngine, installEngine, convert}) c.Enabled = !value;
             foreach (Button b in presetButtons) b.Enabled = !value;
+            maximumSize.Enabled = !value;
             if (!value) RefreshEngine();
             cancel.Enabled = value;
             open.Enabled = !value && lastFolder != null;
@@ -209,10 +213,11 @@ namespace CydConverter {
             catch (Exception ex) { MessageBox.Show(this,ex.Message); return; }
             string inputPath = source.Text, executable = ffmpeg;
             int fps = rates[presetIndex], quality = qualities[presetIndex];
+            bool fullSize = maximumSize.Checked;
             cts = new CancellationTokenSource(); var token = cts.Token;
             SetBusy(true); detail.Text = "Converting silently for your CYD…"; progress.Value = 0;
             try {
-                var result = await Task.Run(() => Converter.Run(executable,inputPath,target,fps,quality,token,UpdateProgress));
+                var result = await Task.Run(() => Converter.Run(executable,inputPath,target,fps,quality,token,UpdateProgress,fullSize));
                 lastFolder = Path.GetDirectoryName(result.Video);
                 status.Text = "Conversion complete"; progress.Style = ProgressBarStyle.Continuous; progress.Value=100; percent.Text="100%";
                 detail.Text = string.Format("{0:N0} frames  •  {1:N1} MB  •  3 files saved",result.Frames,result.Bytes/1000000.0);
