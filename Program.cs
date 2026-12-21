@@ -11,8 +11,9 @@ namespace CydConverter {
     static class Program {
         [STAThread]
         static int Main(string[] args) {
-            if ((args.Length == 6 || args.Length == 7) && args[0] == "--convert") {
-                try { var result = Converter.Run(args[1], args[2], args[3], int.Parse(args[4]), int.Parse(args[5]), CancellationToken.None, null, args.Length == 6 || args[6] != "smooth"); return result.Frames > 0 ? 0 : 1; }
+            if(args.Length==4&&args[0]=="--music"){try{Converter.Music(args[1],args[2],args[3],CancellationToken.None);return 0;}catch(Exception ex){File.WriteAllText(args[3]+".error.txt",ex.ToString());return 1;}}
+            if ((args.Length >= 6 && args.Length <= 8) && args[0] == "--convert") {
+                try { var result = Converter.Run(args[1], args[2], args[3], int.Parse(args[4]), int.Parse(args[5]), CancellationToken.None, null, args.Length == 6 || args[6] != "smooth", Array.IndexOf(args,"audio")>=0); return result.Frames > 0 ? 0 : 1; }
                 catch (Exception ex) { File.WriteAllText(args[3] + ".error.txt", ex.ToString()); return 1; }
             }
             Application.EnableVisualStyles();
@@ -35,11 +36,11 @@ namespace CydConverter {
         static readonly Color Back = Color.FromArgb(15,23,37), Surface = Color.FromArgb(23,34,53), Border = Color.FromArgb(45,60,82),
             Ink = Color.FromArgb(237,244,255), Muted = Color.FromArgb(156,174,196), Accent = Color.FromArgb(79,210,193), DarkAccent = Color.FromArgb(15,44,48);
         TextBox source, destination, filename;
-        Label engine, status, detail, percent, presetHelp, dropText;
+        Label engine, status, detail, percent, presetHelp, dropText, outputFormat;
         Button browse, chooseFolder, chooseCard, chooseEngine, installEngine, convert, cancel, open;
         Button[] presetButtons;
         int presetIndex;
-        CheckBox maximumSize;
+        CheckBox maximumSize, includeAudio, musicOnly;
         ProgressBar progress;
         Panel dropArea;
         string ffmpeg, lastFolder;
@@ -70,7 +71,7 @@ namespace CydConverter {
             dropArea.DragEnter += DropEnter; dropArea.DragDrop += DropFile;
             dropText = MakeLabel(dropArea, "Drop an MP4, MOV, MKV or other video here", 12, 10, 640, 26, 10, Muted, false); dropText.AllowDrop = true; dropText.DragEnter += DropEnter; dropText.DragDrop += DropFile;
             browse = MakeButton(dropArea, "Browse…", 655, 7, 112, 32, false);
-            browse.Click += (s,e) => { using (var dialog = new OpenFileDialog { Filter = "Video files|*.mp4;*.mov;*.mkv;*.avi;*.webm;*.m4v;*.wmv;*.mpeg;*.mpg;*.ts|All files|*.*", CheckFileExists = true }) if (dialog.ShowDialog(this) == DialogResult.OK) SelectVideo(dialog.FileName); };
+            browse.Click += (s,e) => { using (var dialog = new OpenFileDialog { Filter = "Media files|*.mp3;*.wav;*.flac;*.m4a;*.aac;*.mp4;*.mov;*.mkv;*.avi;*.webm;*.m4v;*.wmv;*.mpeg;*.mpg;*.ts|All files|*.*", CheckFileExists = true }) if (dialog.ShowDialog(this) == DialogResult.OK) SelectVideo(dialog.FileName); };
             source = MakeText(input, 16, 98, 776, true);
 
             var output = Card(26, 258, 808, 154);
@@ -84,12 +85,17 @@ namespace CydConverter {
             MakeLabel(output, "Output name", 16, 82, 170, 20, 9, Muted, false);
             filename = MakeText(output, 16, 104, 555, false);
             filename.Text = "video";
-            MakeLabel(output, ".mjpeg + .fps + .idx", 585, 106, 200, 24, 10, Accent, true);
+            outputFormat=MakeLabel(output, "MJPEG + index + audio", 585, 106, 200, 24, 10, Accent, true);
 
             var options = Card(26, 423, 808, 97);
             MakeLabel(options, "Playback preset", 16, 10, 220, 25, 12, Ink, true);
             maximumSize = new CheckBox { Text = "Maximum screen size", Checked = true, Location = new Point(550,12), Size = new Size(240,24), ForeColor = Ink, BackColor = Surface };
             options.Controls.Add(maximumSize);
+            includeAudio=new CheckBox {Text="Bluetooth audio",Checked=true,Location=new Point(230,12),Size=new Size(150,24),ForeColor=Ink,BackColor=Surface};
+            musicOnly=new CheckBox {Text="Music only",Location=new Point(395,12),Size=new Size(140,24),ForeColor=Ink,BackColor=Surface};
+            options.Controls.Add(includeAudio);options.Controls.Add(musicOnly);
+            musicOnly.CheckedChanged+=(s,e)=>{includeAudio.Enabled=!musicOnly.Checked;maximumSize.Enabled=!musicOnly.Checked;outputFormat.Text=musicOnly.Checked?".wav (stereo PCM)":includeAudio.Checked?"MJPEG + index + audio":"MJPEG + index";};
+            includeAudio.CheckedChanged+=(s,e)=>{if(!musicOnly.Checked)outputFormat.Text=includeAudio.Checked?"MJPEG + index + audio":"MJPEG + index";};
             presetButtons = new Button[5];
             string[] names = {"Balanced", "Smaller files", "Higher quality", "24 fps", "Fast 24 fps"};
             for (int i = 0; i < presetButtons.Length; i++) {
@@ -121,7 +127,7 @@ namespace CydConverter {
             status = MakeLabel(this, "Ready to convert", 28, 573, 615, 24, 11, Ink, true);
             percent = MakeLabel(this, "", 720, 573, 112, 24, 10, Accent, true); percent.TextAlign = ContentAlignment.MiddleRight;
             progress = new ProgressBar { Location = new Point(28, 601), Size = new Size(804, 9), Style = ProgressBarStyle.Continuous }; Controls.Add(progress);
-            detail = MakeLabel(this, "Silent MJPEG output with a seek index for scrubbing.", 28, 621, 485, 30, 9, Muted, false);
+            detail = MakeLabel(this, "MJPEG + seek index + optional Bluetooth audio.", 28, 621, 485, 30, 9, Muted, false);
             open = MakeButton(this, "Open output", 516, 620, 108, 36, false); open.Enabled = false;
             cancel = MakeButton(this, "Cancel", 633, 620, 86, 36, false); cancel.Enabled = false;
             convert = MakeButton(this, "Convert", 728, 620, 106, 36, true);
@@ -161,7 +167,7 @@ namespace CydConverter {
                 if (Directory.Exists(destination.Text) && !card) d.SelectedPath = destination.Text;
                 if (d.ShowDialog(this) == DialogResult.OK) {
                     string folder = d.SelectedPath;
-                    destination.Text = card && !string.Equals(new DirectoryInfo(folder).Name, "videos", StringComparison.OrdinalIgnoreCase) ? Path.Combine(folder, "videos") : folder;
+                    destination.Text = card && !string.Equals(new DirectoryInfo(folder).Name, musicOnly.Checked?"music":"videos", StringComparison.OrdinalIgnoreCase) ? Path.Combine(folder, musicOnly.Checked?"music":"videos") : folder;
                 }
             }
         }
@@ -186,7 +192,7 @@ namespace CydConverter {
             busy = value;
             foreach(Control c in new Control[] {browse, destination, filename, chooseFolder, chooseCard, chooseEngine, installEngine, convert}) c.Enabled = !value;
             foreach (Button b in presetButtons) b.Enabled = !value;
-            maximumSize.Enabled = !value;
+            maximumSize.Enabled = !value && !musicOnly.Checked;includeAudio.Enabled=!value&&!musicOnly.Checked;musicOnly.Enabled=!value;
             if (!value) RefreshEngine();
             cancel.Enabled = value;
             open.Enabled = !value && lastFolder != null;
@@ -208,20 +214,25 @@ namespace CydConverter {
             if (!File.Exists(source.Text)) { MessageBox.Show(this,"Choose a video first."); return; }
             string name = filename.Text.Trim();
             if (name.EndsWith(".mjpeg",StringComparison.OrdinalIgnoreCase)) name = name.Substring(0,name.Length-6);
+            if(musicOnly.Checked&&name.EndsWith(".wav",StringComparison.OrdinalIgnoreCase))name=name.Substring(0,name.Length-4);
             if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.EndsWith(".") || Path.GetFileName(name) != name || name == "." || name == ".." || string.IsNullOrWhiteSpace(destination.Text)) { MessageBox.Show(this,"Enter a valid output name and folder."); return; }
             string target;
-            try { target = Path.Combine(Path.GetFullPath(destination.Text),name + ".mjpeg"); }
+            try { target = Path.Combine(Path.GetFullPath(destination.Text),name + (musicOnly.Checked?".wav":".mjpeg")); }
             catch (Exception ex) { MessageBox.Show(this,ex.Message); return; }
             string inputPath = source.Text, executable = ffmpeg;
             int fps = rates[presetIndex], quality = qualities[presetIndex];
-            bool fullSize = maximumSize.Checked;
+            bool fullSize = maximumSize.Checked, withAudio=includeAudio.Checked, music=musicOnly.Checked;
             cts = new CancellationTokenSource(); var token = cts.Token;
             SetBusy(true); detail.Text = "Converting silently for your CYD…"; progress.Value = 0;
             try {
-                var result = await Task.Run(() => Converter.Run(executable,inputPath,target,fps,quality,token,UpdateProgress,fullSize));
+                if(music){
+                    await Task.Run(()=>Converter.Music(executable,inputPath,target,token));
+                    lastFolder=Path.GetDirectoryName(target);status.Text="Music conversion complete";detail.Text="Copy WAV to /music on your SD card.";progress.Value=100;percent.Text="100%";return;
+                }
+                var result = await Task.Run(() => Converter.Run(executable,inputPath,target,fps,quality,token,UpdateProgress,fullSize,withAudio));
                 lastFolder = Path.GetDirectoryName(result.Video);
                 status.Text = "Conversion complete"; progress.Style = ProgressBarStyle.Continuous; progress.Value=100; percent.Text="100%";
-                detail.Text = string.Format("{0:N0} frames  •  {1:N1} MB  •  3 files saved",result.Frames,result.Bytes/1000000.0);
+                detail.Text = string.Format("{0:N0} frames  •  {1:N1} MB  •  {2} files saved",result.Frames,result.Bytes/1000000.0,result.Audio==null?3:4);
             } catch (OperationCanceledException) { status.Text="Conversion cancelled"; detail.Text="No incomplete video was kept."; progress.Style=ProgressBarStyle.Continuous; progress.Value=0; percent.Text=""; }
             catch (Exception ex) { status.Text="Conversion failed"; detail.Text="Check the error and try again."; progress.Style=ProgressBarStyle.Continuous; progress.Value=0; percent.Text=""; MessageBox.Show(this,ex.Message,"Conversion failed",MessageBoxButtons.OK,MessageBoxIcon.Error); }
             finally { cts.Dispose(); cts=null; SetBusy(false); }

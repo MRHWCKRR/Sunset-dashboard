@@ -1,3 +1,11 @@
+Sunset Dashboard — 0.3.3 media support
+
+- Bluetooth audio: enabled by default for video conversions. When the source has audio, the converter creates a fourth file, <name>.audio.pcm, padded/trimmed to the indexed video duration. Copy all four files together to /videos. Uncheck for silent video.
+- Music only: select an audio file (MP3, WAV, AAC, FLAC, etc.) and enable Music only to create 44.1 kHz stereo 16-bit PCM WAV. Copy WAV files to /music on the SD card.
+- Original silent video workflow and presets remain available.
+- Command line: --convert FFmpeg input output.mjpeg 24 9 smooth audio; --music FFmpeg input output.wav.
+- Requires Sunset 0.3.3 for synchronized audio and the dedicated Music screen.
+
 # Sunset Dashboard
 
 Control and tools for [Sunset OS](https://github.com/MRHWCKRR/Sunset).
